@@ -114,13 +114,19 @@ export default function (pi: ExtensionAPI) {
       categories: Type.Optional(Type.String({ description: "e.g. general, news, it" })),
       language: Type.Optional(Type.String({ description: "e.g. en" })),
       pageno: Type.Optional(Type.Number({ description: "result page, 1-based" })),
+      time_range: Type.Optional(
+        Type.Union(
+          [Type.Literal("day"), Type.Literal("week"), Type.Literal("month"), Type.Literal("year")],
+          { description: "restrict results to this recency window" },
+        ),
+      ),
     }),
 
     async execute(_id, params) {
       const config = await requireConfig();
       const { status, json } = await apiFetch(
         config.url, "/search",
-        { q: params.q, categories: params.categories, language: params.language, pageno: params.pageno },
+        { q: params.q, categories: params.categories, language: params.language, pageno: params.pageno, time_range: params.time_range },
         20_000,
       );
       if (status !== 200) {
@@ -152,20 +158,24 @@ export default function (pi: ExtensionAPI) {
     parameters: Type.Object({
       url: Type.String({ description: "http(s) URL to open" }),
       max_chars: Type.Optional(Type.Number({ description: `max text length (default ${OPEN_TEXT_CAP})` })),
+      offset: Type.Optional(Type.Number({ description: "character offset for continuing a truncated page" })),
+      include_links: Type.Optional(Type.Boolean({ description: "append the page's link list (default true)" })),
     }),
 
     async execute(_id, params) {
       const config = await requireConfig();
       const maxChars = params.max_chars ?? OPEN_TEXT_CAP;
+      const offset = params.offset ?? 0;
       const read = await apiFetch(
-        config.url, "/read", { url: params.url, max_chars: maxChars }, 40_000,
+        config.url, "/read",
+        { url: params.url, max_chars: maxChars, offset }, 40_000,
       );
       const readText: string | undefined = read.json?.text;
       const goodEnough =
-        read.status === 200 && readText && readText.length >= MIN_USEFUL_TEXT;
+        read.status === 200 && readText && (offset > 0 || readText.length >= MIN_USEFUL_TEXT);
       if (goodEnough) {
         return {
-          content: [{ type: "text", text: formatOpen(read.json, "read") }],
+          content: [{ type: "text", text: formatOpen(read.json, "read", params.url, params.include_links) }],
           details: { url: read.json.url, mode: "read", cached: read.json.cached },
         };
       }
@@ -176,12 +186,12 @@ export default function (pi: ExtensionAPI) {
       // escalate: JS-heavy / thin / blocked for the plain reader
       const render = await apiFetch(
         config.url, "/render",
-        { url: params.url, mode: "text", max_chars: maxChars }, 70_000,
+        { url: params.url, mode: "text", max_chars: maxChars, offset }, 70_000,
       );
       if (render.status === 200 && render.json?.text) {
         const note = readError ? `(plain reader: ${readError})` : "(plain reader returned too little content)";
         return {
-          content: [{ type: "text", text: `${formatOpen(render.json, "render")}\n\n${note}` }],
+          content: [{ type: "text", text: `${formatOpen(render.json, "render", params.url, params.include_links)}\n\n${note}` }],
           details: { url: render.json.url, mode: "render", rendered_ms: render.json.rendered_ms },
         };
       }
@@ -311,13 +321,28 @@ export default function (pi: ExtensionAPI) {
   });
 }
 
-function formatOpen(json: any, mode: string): string {
+function formatOpen(json: any, mode: string, requested?: string, includeLinks?: boolean): string {
   const bits = [
     `# ${json.title ?? json.url}`,
-    `url: ${json.url}${json.cached ? " (cached)" : ""}${mode === "render" ? ` (rendered in ${json.rendered_ms}ms)` : ""}`,
+  ];
+  const redirect = requested && json.url && normalizeBaseUrl(requested) !== json.url
+    ? ` (from ${requested})` : "";
+  bits.push(
+    `url: ${json.url}${redirect}${json.cached ? " (cached)" : ""}${mode === "render" ? ` (rendered in ${json.rendered_ms}ms)` : ""}`,
     "",
     json.text ?? "",
-  ];
+  );
+  if (json.truncated && typeof json.text_len === "number") {
+    const from = json.offset ?? 0;
+    const to = Math.min(from + (json.text ?? "").length, json.text_len);
+    bits.push(
+      "",
+      `[showing chars ${from}-${to} of ${json.text_len} — call again with offset=${to} to continue]`,
+    );
+  }
+  if (includeLinks !== false && Array.isArray(json.links) && json.links.length) {
+    bits.push("", `Links (${json.links.length}):`, ...json.links.map((l: string) => `  ${l}`));
+  }
   return bits.join("\n");
 }
 

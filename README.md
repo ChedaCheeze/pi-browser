@@ -31,8 +31,8 @@ instead (it wins when both exist).
 
 | Tool | What it does |
 |---|---|
-| `browser_search` | Multi-engine web search (SearXNG JSON) |
-| `browser_open` | URL in → clean readable text out. Tries the fast reader, **auto-escalates** to headless-browser rendering for JS-heavy pages |
+| `browser_search` | Multi-engine web search (SearXNG JSON), with optional `time_range` recency filter |
+| `browser_open` | URL in → clean readable text out. Tries the fast reader, **auto-escalates** to headless-browser rendering for JS-heavy pages. `offset` pages through long documents with a "call again with offset=N" hint; raw source/markdown files pass through verbatim |
 | `browser_render` | Explicit render: `html`, `text`, or `screenshot` (saved PNG you can view with Pi's read tool) |
 
 Built-in `web_search` / `web_fetch` are left untouched — run both sets side
