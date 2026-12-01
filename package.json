@@ -1,0 +1,9 @@
+{
+  "name": "pi-browser",
+  "version": "0.1.0",
+  "description": "LAN web stack connector for Pi: search, page reader, and JS-capable browser render via one agent-web server.",
+  "keywords": ["pi-package"],
+  "pi": {
+    "extensions": ["./extensions/pi-browser.ts"]
+  }
+}
