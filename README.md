@@ -18,7 +18,7 @@ pi
 
 ```
 /pi-browser login
-  agent-web server URL:  http://127.0.0.1:8080    # your server's address
+  agent-web server URL:  http://127.0.0.1:8501    # your server's address
 ```
 
 The URL is validated against `/health` before saving, then persisted to

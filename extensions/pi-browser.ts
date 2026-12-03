@@ -255,7 +255,7 @@ export default function (pi: ExtensionAPI) {
       if (sub === "login") {
         const answer = await ctx.ui.input(
           "agent-web server URL:",
-          "http://127.0.0.1:8080",
+          "http://127.0.0.1:8501",
         );
         if (!answer) {
           ctx.ui.notify("PI-Browser: no URL entered, nothing changed", "warning");
